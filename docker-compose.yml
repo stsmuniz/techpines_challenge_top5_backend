@@ -1,0 +1,66 @@
+version: '3.8'
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: top5-tiao-carreiro-backend
+    container_name: top5-tiao-carreiro-app
+    restart: unless-stopped
+    working_dir: /var/www/
+    volumes:
+      - ./src:/var/www
+    networks:
+      - top5-network
+    depends_on:
+      - db
+      - redis
+
+  nginx:
+    image: nginx:alpine
+    container_name: top5-tiao-carreiro-nginx
+    restart: unless-stopped
+    ports:
+      - "8000:80"
+    volumes:
+      - ./src:/var/www
+      - ./docker/nginx:/etc/nginx/conf.d
+    networks:
+      - top5-network
+    depends_on:
+      - app
+
+  db:
+    image: mysql:8.0
+    container_name: top5-tiao-carreiro-db
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${DB_DATABASE:-top5_tiao_carreiro}
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-secret}
+      MYSQL_ALLOW_EMPTY_PASSWORD: "no"
+    ports:
+      - "3306:3306"
+    volumes:
+      - dbdata:/var/lib/mysql
+      - ./docker/mysql:/docker-entrypoint-initdb.d
+    networks:
+      - top5-network
+    command: --default-authentication-plugin=mysql_native_password
+
+  redis:
+    image: redis:alpine
+    container_name: top5-tiao-carreiro-redis
+    ports:
+      - "6379:6379"
+    networks:
+      - top5-network
+    command: redis-server --appendonly yes
+
+volumes:
+  dbdata:
+    driver: local
+
+networks:
+  top5-network:
+    driver: bridge
